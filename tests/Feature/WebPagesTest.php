@@ -255,3 +255,13 @@ it('shows Users in the account dropdown only for admins', function () {
 
     $this->actingAs(User::factory()->create())->get('/')->assertDontSee(route('admin.users.index'), false);
 });
+
+it('shows the release version in the footer', function () {
+    config()->set('app.version', '0.1.0');
+
+    $this->get('/login')->assertOk()->assertSee('v0.1.0');
+});
+
+it('hides the version on dev and cPanel installs', function () {
+    $this->get('/login')->assertOk()->assertDontSee('vdev');
+});
