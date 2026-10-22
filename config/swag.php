@@ -2,6 +2,9 @@
 
 return [
 
+    // Where a Docker install keeps everything that must survive an upgrade (db, media, backups, logs).
+    'data_path' => env('SWAG_DATA_PATH', base_path('data')),
+
     'media' => [
         // Per-file upload limit in kilobytes (25 MB).
         'max_kb' => (int) env('SWAG_MEDIA_MAX_KB', 25600),
