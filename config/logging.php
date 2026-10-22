@@ -102,6 +102,15 @@ return [
             'processors' => [PsrLogMessageProcessor::class],
         ],
 
+        // Daily files in data/logs/, kept with the rest of the site's data (the Docker image logs here and to stderr).
+        'data' => [
+            'driver' => 'daily',
+            'path' => env('SWAG_DATA_PATH', base_path('data')).'/logs/swag.log',
+            'level' => env('LOG_LEVEL', 'debug'),
+            'days' => (int) env('LOG_DAILY_DAYS', 14),
+            'replace_placeholders' => true,
+        ],
+
         'stderr' => [
             'driver' => 'monolog',
             'level' => env('LOG_LEVEL', 'debug'),

@@ -5,3 +5,26 @@ _notes
 .git
 .idea
 .superpowers
+
+# Never bake secrets or dev data into the image.
+.env
+.env.*
+!.env.example
+data
+database/*.sqlite
+database/backups
+storage/app/private/media
+storage/logs/*
+storage/framework/*/*
+bootstrap/cache/*.php
+public/build
+public/hot
+public/storage
+
+# Not needed at runtime. (skills/ IS needed: the tokens page reads skills/swag/SKILL.md.)
+tests
+docs
+site
+deploy
+.github
+docker-compose*.yml
