@@ -35,4 +35,12 @@ return [
         ],
     ],
 
+    // On a fresh Docker install the entrypoint runs swag:first-admin, which creates this admin.
+    // Leave the password empty to have one generated and printed once to the container logs.
+    'first_admin' => [
+        'email' => env('SWAG_ADMIN_EMAIL', ''),
+        'name' => env('SWAG_ADMIN_NAME', 'Admin'),
+        'password' => env('SWAG_ADMIN_PASSWORD', ''),
+    ],
+
 ];
