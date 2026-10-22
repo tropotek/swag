@@ -31,5 +31,7 @@ Thumbs.db
 
 .idea/
 _notes/
+# Superpowers specs and plans go in _notes/docs/, never in docs/ (the published site).
+/docs/superpowers/
 /dist/
 /site/

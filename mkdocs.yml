@@ -28,7 +28,7 @@ theme:
     - content.code.copy
     - content.action.edit
 
-# Design specs and plans for contributors live in the repo, not on the site.
+# Superpowers specs and plans belong in _notes/docs/; skip any that land here by mistake.
 exclude_docs: |
   superpowers/
 
