@@ -8,12 +8,11 @@ as_app() { su-exec app "$@"; }
 
 DATA=/app/data
 mkdir -p "$DATA/db" "$DATA/media" "$DATA/private" "$DATA/backups" "$DATA/logs"
-# Bind mounts arrive owned by the host user; fix once (skip the walk when already right).
-if [ "$(stat -c %U "$DATA")" != app ] || [ "$(stat -c %U "$DATA/private")" != app ]; then
+# Bind mounts arrive owned by the host user, and files copied in later (a restored snapshot,
+# rsynced media) may be root's. Walk the tree only when something isn't app's already.
+if [ -n "$(find "$DATA" ! -user app -print -quit)" ]; then
     chown -R app:app "$DATA"
 fi
-# Folders added by a newer release are created above as root on an existing install.
-chown app:app "$DATA/db" "$DATA/media" "$DATA/private" "$DATA/backups" "$DATA/logs"
 chmod 700 "$DATA/private"
 
 if [ "${DB_CONNECTION:-sqlite}" = sqlite ] && [ ! -f "$DB_DATABASE" ]; then

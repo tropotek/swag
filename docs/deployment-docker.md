@@ -65,6 +65,16 @@ directory. A nightly host crontab line:
 !!! warning
     Keep `data/private/.app-key` with your backups. Losing it logs everyone out.
 
+### Restoring a snapshot
+
+    docker compose -f docker-compose-live.yml stop
+    sudo cp data/backups/swag-20261023-021500.sqlite data/db/swag.sqlite
+    docker compose -f docker-compose-live.yml start
+
+Snapshots are readable only by the container's user (uid 1000), so copy them with `sudo` if your
+host user is someone else. On start, the container gives any files you copied in back to its
+user.
+
 ## Behind a reverse proxy
 
 When a proxy terminates TLS in front of the container, add these to `.env` and restart:
