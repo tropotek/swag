@@ -1,0 +1,54 @@
+# Swag — production compose for operators. Copy this file to docker-compose-live.yml in an empty
+# folder (that name is what livesites.sh looks for), add a .env next to it, and start it.
+#
+#   docker compose -f docker-compose-live.yml up -d        start (migrations run automatically)
+#   docker compose -f docker-compose-live.yml pull && \
+#   docker compose -f docker-compose-live.yml up -d        upgrade to a newer image
+#   docker compose -f docker-compose-live.yml logs swag    the first admin's generated password is printed here once
+#                                                          (logs also go to data/logs/, which survives upgrades)
+#   docker compose -f docker-compose-live.yml exec swag artisan <command>   run artisan (always as the app user)
+#
+# Put settings in a .env file next to this one (optional), e.g.:
+#   SWAG_PORT=8080               # host port
+#   APP_URL=https://swag.example.org
+#   SWAG_ADMIN_EMAIL=you@example.org   # first admin on a fresh install (SWAG_ADMIN_PASSWORD to set one)
+#   TRUSTED_PROXIES=*            # when a reverse proxy terminates TLS in front of this container
+#   SESSION_SECURE_COOKIE=true   # when the site is served over https
+#   MAIL_MAILER=smtp  MAIL_HOST=…  MAIL_PORT=587  MAIL_USERNAME=…  MAIL_PASSWORD=…  MAIL_FROM_ADDRESS=swag@example.org
+#   APP_KEY=base64:…             # only when moving an existing install: keeps its users logged in
+#
+# Backups (host crontab, nightly): consistent DB snapshot, then archive the whole data/ directory.
+#   15 2 * * *  cd /srv/swag && docker compose -f docker-compose-live.yml exec -T swag artisan swag:backup \
+#               && tar -czf backups/swag-$(date +\%F).tgz data
+# Keep data/private/.app-key with the database.
+
+name: swag-live
+
+services:
+  swag:
+    image: ${SWAG_IMAGE:-ghcr.io/tropotek/swag}:${SWAG_TAG:-latest}
+    pull_policy: always  # stop + start (livesites p, s) picks up a new :latest
+    restart: unless-stopped
+    ports:
+      # Host port → the container's FrankenPHP on 8080 (plain HTTP; put TLS in a reverse proxy).
+      - "${SWAG_PORT:-8080}:8080"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_URL: ${APP_URL:-http://localhost:8080}
+      APP_NAME: ${APP_NAME:-Swag}
+    volumes:
+      # Everything that must survive an upgrade, in one directory:
+      #   data/db/swag.sqlite       the database
+      #   data/media/               uploaded media
+      #   data/private/.app-key     generated APP_KEY (unless APP_KEY is set in .env)
+      #   data/backups/             swag:backup snapshots
+      #   data/logs/                daily logs, kept LOG_DAILY_DAYS days (also in `logs swag`)
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/up"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s

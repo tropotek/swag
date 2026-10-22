@@ -23,9 +23,10 @@ cp -a public/build dist/public_html/build
 cp deploy/cpanel/index.php dist/public_html/index.php
 cp deploy/cpanel/.htaccess dist/public_html/.htaccess
 
-rm -rf dist/swag-app/public dist/swag-app/tests dist/swag-app/deploy dist/swag-app/skills dist/swag-app/docs dist/swag-app/.github dist/swag-app/mkdocs.yml \
+rm -rf dist/swag-app/public dist/swag-app/tests dist/swag-app/deploy dist/swag-app/docs dist/swag-app/.github dist/swag-app/mkdocs.yml \
   dist/swag-app/Dockerfile dist/swag-app/.dockerignore \
-  dist/swag-app/docker-compose.yml dist/swag-app/docker-compose-live.yml
+  dist/swag-app/docker-compose.yml dist/swag-app/docker-compose-live.yml dist/swag-app/docker-compose-example.yml \
+  dist/swag-app/docker dist/swag-app/bin dist/swag-app/pint.json
 
 tar -czf dist/swag-cpanel.tar.gz -C dist swag-app public_html
 echo "Built dist/swag-cpanel.tar.gz"
