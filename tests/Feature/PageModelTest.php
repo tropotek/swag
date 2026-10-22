@@ -27,7 +27,7 @@ it('escapes raw html', function () {
 
 it('drops unsafe link targets', function () {
     $html = Page::factory()->make([
-        'body_markdown' => "[a](javascript:alert(1)) [b](JaVaScRiPt:alert(1)) [c](data:text/html,hi)",
+        'body_markdown' => '[a](javascript:alert(1)) [b](JaVaScRiPt:alert(1)) [c](data:text/html,hi)',
     ])->renderedBody();
 
     expect(strtolower($html))->not->toContain('javascript:')->not->toContain('data:text');

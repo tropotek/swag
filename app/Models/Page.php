@@ -122,6 +122,6 @@ class Page extends Model
     public function renderedBody(): string
     {
         // MediaLinkExtension must stay last: see the class comment on why the order matters.
-        return Str::markdown($this->body_markdown, self::MARKDOWN_OPTIONS, [new AttributesExtension(), new MediaLinkExtension()]);
+        return Str::markdown($this->body_markdown, self::MARKDOWN_OPTIONS, [new AttributesExtension, new MediaLinkExtension]);
     }
 }

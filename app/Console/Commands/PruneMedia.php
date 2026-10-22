@@ -6,6 +6,8 @@ use App\Models\Media;
 use App\Models\Page;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Storage;
 
 class PruneMedia extends Command
@@ -70,9 +72,9 @@ class PruneMedia extends Command
      * Media whose uuid appears in no page body. Matched across every user's pages, not just
      * the owner's: a false positive here deletes a file someone is still using.
      *
-     * @return \Illuminate\Support\Collection<int, Media>
+     * @return Collection<int, Media>
      */
-    private function orphanedMedia(\Illuminate\Support\Carbon $cutoff): \Illuminate\Support\Collection
+    private function orphanedMedia(Carbon $cutoff): Collection
     {
         return Media::where('created_at', '<', $cutoff)
             ->get()
@@ -86,7 +88,7 @@ class PruneMedia extends Command
      *
      * @return list<string>
      */
-    private function strayFiles(Filesystem $disk, \Illuminate\Support\Carbon $cutoff): array
+    private function strayFiles(Filesystem $disk, Carbon $cutoff): array
     {
         $known = Media::pluck('uuid')->all();
 
