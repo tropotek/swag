@@ -12,7 +12,7 @@ mode, no build tools) and the existing `dev` target, which comes last. An entryp
 workflow copied from wicket builds the image on tags, and `bin/release` gates tagging on local
 tests.
 
-**Tech Stack:** Laravel 12, Pest, FrankenPHP (`dunglas/frankenphp`, PHP 8.5), Docker Buildx,
+**Tech Stack:** Laravel 13, Pest, FrankenPHP (`dunglas/frankenphp`, PHP 8.5), Docker Buildx,
 GitHub Actions, GHCR.
 
 **Spec:** `docs/superpowers/specs/2026-10-23-docker-release-design.md`
@@ -198,7 +198,9 @@ it('rejects an invalid email without failing startup', function () {
 
 **Interfaces:**
 - Produces: `php artisan swag:backup {--keep=7}`. It writes
-  `<swag.data_path>/backups/swag-YYYYmmdd-His.sqlite` via `VACUUM INTO`, chmod 0600, keeps the
+  `<swag.data_path>/backups/swag-YYYYmmdd-His.sqlite` (the name comes from `now()`, so the tests
+  can travel in time) via `VACUUM INTO`. If that file already exists it fails with an error,
+  because `VACUUM INTO` won't overwrite. It chmods the file 0600, keeps the
   newest `--keep` snapshots (minimum 1), and prints `Snapshot written: <path>`. On a non-SQLite
   connection it fails with an error.
 - Produces: `config('swag.data_path')`, also used by Task 5's logging channel.
@@ -231,12 +233,13 @@ and a `<testsuite name="Isolated"><directory>tests/Isolated</directory></testsui
 **Interfaces:**
 - Produces: `config('app.version')`. The image sets env `APP_VERSION` (Task 5).
 
-- [ ] **Step 1: Write the failing test.** `it('shows the release version in the footer')`: set
-  `config()->set('app.version', '0.1.0')`, GET the login page (any page using the layout) and
-  `assertSee('v0.1.0')`.
+- [ ] **Step 1: Write the failing tests.** `it('shows the release version in the footer')`:
+  `config()->set('app.version', '0.1.0')`, GET the login page (any page using the layout),
+  `assertSee('v0.1.0')`. `it('hides the version on dev and cPanel installs')`: leave the default
+  `dev`, GET the same page, `assertDontSee('vdev')`. The dev box and cPanel must look unchanged.
 - [ ] **Step 2: Run it.** Expected: FAIL.
-- [ ] **Step 3: Implement.** Put `v{{ config('app.version') }}` as the first footer item,
-  followed by the same `|` separator.
+- [ ] **Step 3: Implement.** When `config('app.version') !== 'dev'`, put
+  `v{{ config('app.version') }}` as the first footer item, followed by the same `|` separator.
 - [ ] **Step 4: Run the full suite.** Expected: all pass.
 - [ ] **Step 5: Commit.** `feat: show the release version in the footer`
 
@@ -256,19 +259,24 @@ and a `<testsuite name="Isolated"><directory>tests/Isolated</directory></testsui
   and the `artisan` command on `PATH`.
 
 **Dockerfile**, modelled on wicket's but with these differences:
+- The first line is `# syntax=docker/dockerfile:1` (needed for `${VAR#v}` in `ENV`).
 - Stage order: `base` (`dunglas/frankenphp:<pinned>-php8.5-alpine`), `vendor`, `assets`,
   `prod`, then **`dev` last**. `dev` is today's file content, unchanged (still
   `FROM dunglas/frankenphp:1-php8.5`).
 - For `<pinned>`, use the newest `1.N` that has a `1.N-php8.5-alpine` tag. Check it with
   `docker manifest inspect dunglas/frankenphp:1.N-php8.5-alpine`.
-- Extensions: `pdo_sqlite intl zip pcntl opcache`, plus `apk add su-exec curl`.
-- No Octane: the `vendor` stage skips wicket's worker-stub copy. `prod` keeps the base image's
-  default `CMD` (classic `frankenphp run`) with `ENV SERVER_NAME=:8080`.
+- Extensions: `pdo_sqlite intl zip pcntl opcache`, plus `apk add su-exec` (curl is already
+  there). Opcache is built into PHP 8.5, so if `install-php-extensions opcache` errors, drop it
+  from the list and only copy the ini file.
+- No Octane: the `vendor` stage skips wicket's worker-stub copy. Setting `ENTRYPOINT` clears the
+  inherited CMD, and the base CMD is only flags anyway, so set it explicitly:
+  `CMD ["frankenphp","run","--config","/etc/frankenphp/Caddyfile","--adapter","caddyfile"]`,
+  with `ENV SERVER_NAME=:8080`.
 - Ini files: `php.ini-production`, then `docker/php.ini` as `zz-swag.ini`, then
   `docker/opcache.ini` (wicket's, with the Octane comment removed).
-- `ARG APP_VERSION` becomes `ENV APP_VERSION=${APP_VERSION#v}`. Do it in a `RUN` that writes
-  it into the env, or strip the prefix in the workflow's `build-args`, whichever works with
-  Docker's ARG expansion. The expected result is `0.1.0`, not `v0.1.0`.
+- In the `prod` stage, `ARG APP_VERSION=dev` then `ENV APP_VERSION=${APP_VERSION#v}`. The
+  workflow's `build-args` stay as wicket's. `v0.1.0` becomes `0.1.0`, and an unset arg gives
+  `dev`, which the footer hides.
 - `RUN`: make the `storage/framework/{cache,sessions,views}`, `storage/logs` and
   `bootstrap/cache` directories. Replace `storage/app/private/media` with a symlink to
   `/app/data/media`, and run `php artisan storage:link` (or the equivalent `ln -s`).
@@ -297,7 +305,8 @@ path `env('SWAG_DATA_PATH', base_path('data')).'/logs/swag.log'`, `days` from
 `.env`, `.env.*`, `!.env.example`, `data`, `database/*.sqlite`, `database/backups`,
 `storage/app/private/media`, `storage/logs/*`, `storage/framework/*/*`, `bootstrap/cache/*.php`,
 `public/build`, `public/hot`, `public/storage`, `tests`, `docs`, `site`, `deploy`, `skills`,
-`.github`, `docker-compose*.yml`.
+`.github`, `docker-compose*.yml`. **Do not** exclude `skills`:
+`TokenController` reads `skills/swag/SKILL.md` on every request.
 
 - [ ] **Step 1: Make the changes above.** Run the full test suite. Expected: all pass.
 - [ ] **Step 2: Check the dev image is still the default.** Run `docker build -t swag-devcheck .`
@@ -306,7 +315,10 @@ path `env('SWAG_DATA_PATH', base_path('data')).'/logs/swag.log'`, `days` from
 - [ ] **Step 3: Build prod.** `docker build --target prod --build-arg APP_VERSION=v0.0.0-smoke -t swag:smoke .`
   Expected: succeeds.
 - [ ] **Step 4: Inspect the image for leaks.** `docker run --rm --entrypoint sh swag:smoke -c 'ls -la /app/.env /app/database/*.sqlite /app/bootstrap/cache/*.php /app/storage/app/private/media 2>&1; readlink /app/storage/app/private/media'`.
-  Expected: no `.env`, no `.sqlite` and no cached `.php`, and the media path is a symlink to `/app/data/media`.
+  Expected: no `.env` and no `.sqlite`. `bootstrap/cache` holds only `packages.php` and
+  `services.php`, which `package:discover` makes at build time (no `config.php`, `routes-*.php`
+  or `events.php`). The media path is a symlink to `/app/data/media`. Also,
+  `docker run --rm --entrypoint sh swag:smoke -c 'test -f /app/skills/swag/SKILL.md'` exits 0.
 - [ ] **Step 5: Smoke test a fresh install.** Use a scratchpad dir with `data/` created by
   `sudo mkdir` (owned by root) or by a different uid. Run
   `docker run -d --name swag-smoke -p 18080:8080 -e SWAG_ADMIN_EMAIL=admin@example.com -e APP_URL=http://localhost:18080 -v $PWD/data:/app/data swag:smoke`.
@@ -316,7 +328,7 @@ path `env('SWAG_DATA_PATH', base_path('data')).'/logs/swag.log'`, `days` from
   - `data/db/swag.sqlite` and `data/private/.app-key` exist, owned by uid 1000.
   - Log in with the printed password in a browser (or with curl and the CSRF token). Upload a
     small PNG on a page, and a file appears under `data/media/`.
-  - The footer shows `v0.0.0-smoke`.
+  - The footer shows `v0.0.0-smoke`, and the tokens page loads (it reads `skills/`).
   - `docker exec swag-smoke artisan swag:backup` writes `data/backups/swag-*.sqlite`.
 - [ ] **Step 6: Restart check.** `docker restart swag-smoke`. Expected: the logs show no new
   password and no new key, `.app-key` is unchanged, the session still works and the upload
@@ -355,9 +367,10 @@ The header notes cover:
 - the cron backup line using `swag:backup` and then `tar` of `data`
 - the `data/` layout from Global Constraints
 
-There's no healthcheck block, because the image has one.
+Keep wicket's healthcheck block (curl `/up`, 30s/5s/3, start_period 40s), as the spec asks.
 
-**`.gitignore`:** `/docker-compose-*.yml` then `!/docker-compose-example.yml`.
+**`.gitignore`:** `/docker-compose-*.yml` then `!/docker-compose-example.yml`, and add `/data/`.
+`swag:backup` and the `data` log channel default to `base_path('data')` in dev.
 
 - [ ] **Step 1: Make the changes.**
 - [ ] **Step 2: Check the ignore rules.** `git status --porcelain docker-compose-live.yml` prints nothing.
@@ -365,9 +378,12 @@ There's no healthcheck block, because the image has one.
   exits 1.
 - [ ] **Step 3: Check that the template parses.** `docker compose -f docker-compose-example.yml config -q`. Expected: exit 0.
 - [ ] **Step 4: cPanel bundle.** Add `dist/swag-app/docker-compose-example.yml`, `dist/swag-app/docker` and
-  `dist/swag-app/bin` to the `rm -rf` list. Run `deploy/build-cpanel.sh` on a clean tree (commit
+  `dist/swag-app/bin` to the `rm -rf` list, and **remove `dist/swag-app/skills`** from it. That's an
+  existing bug: the tokens page reads `skills/swag/SKILL.md`. Run `deploy/build-cpanel.sh` on a clean tree (commit
   first if needed, or stash), then
-  `tar -tzf dist/swag-cpanel.tar.gz | grep -E 'docker|bin/release'`. Expected: no output.
+  `tar -tzf dist/swag-cpanel.tar.gz | grep -E '^swag-app/(docker|bin)/|docker-compose-example'`
+  should print nothing, and `tar -tzf dist/swag-cpanel.tar.gz | grep -c '^swag-app/skills/swag/SKILL.md$'`
+  should print `1`.
 - [ ] **Step 5: Commit.** `feat: add docker-compose-example.yml install template`
 
 ### Task 7: Release workflow and release script
@@ -425,8 +441,8 @@ any `APP_VERSION` prefix stripping from Task 5 matches what the Dockerfile expec
 - [ ] **Step 1: Hand off.** Tell the owner that everything is committed on `main` and the smoke
   test passed. Ask them to `git push origin main`, then run `bin/release v0.1.0`, then make the
   GHCR package `tropotek/swag` public if it isn't. Wait for them to confirm.
-- [ ] **Step 2: Check the image is public.** `docker logout ghcr.io; docker pull ghcr.io/tropotek/swag:0.1.0`.
-  Expected: the pull succeeds without logging in.
+- [ ] **Step 2: Check the image is public.** `docker --config "$(mktemp -d)" pull ghcr.io/tropotek/swag:0.1.0`
+  (an empty config, so it pulls anonymously without logging the owner out). Expected: the pull succeeds.
 - [ ] **Step 3: Pick the port.** `ssh ws.tk 'ss -ltnH | awk "{print \$4}"'`. Choose a free
   host port (try 8222) and use it as `SWAG_PORT`.
 - [ ] **Step 4: Prepare the install folder.** Create `~/Projects/Live/swag/data/{db,media}` on
@@ -448,5 +464,9 @@ any `APP_VERSION` prefix stripping from Task 5 matches what the Dockerfile expec
   with the dev box (`artisan tinker --execute='echo App\Models\Page::count();'` on both). Fetch
   one media file over HTTP. Make an API call with an existing token. Check that the dev box's
   Swag still answers on `:8222`.
-- [ ] **Step 8: Report** the URL and port to the owner, ready for the proxy domain. Remind them
+- [ ] **Step 8: Backups need no change.** ws.tk's `~/Projects/Live/backup-live.sh` already
+  archives every folder that has a `docker-compose-live.yml`, stopping the site first. The ws.tk
+  user is uid 1000, so it can read `data/private`. Run `ssh ws.tk 'grep -c swag ~/Backup/backup-live.log'`
+  after the next nightly run, or tell the owner to check it.
+- [ ] **Step 9: Report** the URL and port to the owner, ready for the proxy domain. Remind them
   to set `APP_URL` and `SESSION_SECURE_COOKIE=true` in ws.tk's `.env`, then restart.
