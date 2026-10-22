@@ -18,8 +18,8 @@ copy-pasting between devices.
 - **Phone-friendly reading.** A responsive Bootstrap 5 feed. Markdown tables, code and lists
   render safely.
 - **No public sign-up.** An admin creates accounts with temporary passwords.
-- **Cheap to host.** Docker for development, and plain cPanel shared hosting (fixed
-  `public_html`) for production, on SQLite.
+- **Cheap to host.** A Docker image per release (`ghcr.io/tropotek/swag`), or plain cPanel
+  shared hosting (fixed `public_html`), on SQLite.
 
 ## Quick start
 
@@ -57,6 +57,7 @@ Full docs: **<https://tropotek.github.io/swag/>**. The same pages are in [`docs/
 | [REST API](docs/api.md) | Endpoint reference |
 | [AI assistants](docs/ai-assistants.md) | Connecting any AI agent, with a portable skill |
 | [Architecture](docs/architecture.md) | Code map, data model, security model |
+| [Deploying with Docker](docs/deployment-docker.md) | Installing, upgrading and backing up from the release image |
 | [Deploying to cPanel](docs/deployment-cpanel.md) | Building and publishing the production bundle |
 
 ## Tests
@@ -67,5 +68,5 @@ docker compose run --rm app php artisan test
 
 ## Stack
 
-Laravel 13 · PHP 8.5 · SQLite · Sanctum · Blade + Bootstrap 5 · Vite · Pest · FrankenPHP (dev) ·
-Apache/cPanel (production)
+Laravel 13 · PHP 8.5 · SQLite · Sanctum · Blade + Bootstrap 5 · Vite · Pest · FrankenPHP (dev and
+Docker image) · Apache/cPanel

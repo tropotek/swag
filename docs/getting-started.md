@@ -33,10 +33,12 @@ Open <http://localhost:8080> and log in with the admin account you just created.
 
 | Service | Image | Purpose |
 |---|---|---|
-| `app` | `swag-dev` (built from `Dockerfile`, FrankenPHP on PHP 8.5) | Serves the site on port 80 inside the container. Runs `php`, `composer` and `artisan`. |
+| `app` | `swag-dev` (the `dev` target of `Dockerfile`, FrankenPHP on PHP 8.5) | Serves the site on port 80 inside the container. Runs `php`, `composer` and `artisan`. |
 | `node` | `node:22-alpine` (profile `tools`) | Runs `npm` to build assets. Started on demand with `docker compose run`. |
 
 The project directory is bind-mounted at `/app`, so code changes are live without a rebuild.
+The `Dockerfile`'s other target, `prod`, is the release image; see
+[Deploying with Docker](deployment-docker.md).
 The SQLite database lives at `database/database.sqlite` and survives container rebuilds.
 
 `docker/php.ini` is mounted at `$PHP_INI_DIR/conf.d/zz-swag.ini` and holds the PHP settings the
@@ -87,7 +89,9 @@ first and read the list; a file deleted here is gone.
 ## Tests
 
 The suite uses [Pest](https://pestphp.com) with an in-memory SQLite database, so it never
-touches your dev data. Tests live in `tests/Feature/`:
+touches your dev data. Most tests live in `tests/Feature/` and run inside a transaction. The few
+that can't, such as the backup snapshot, live in `tests/Isolated/` and migrate a fresh database
+instead.
 
 | File | Covers |
 |---|---|
@@ -95,6 +99,9 @@ touches your dev data. Tests live in `tests/Feature/`:
 | `PasswordChangeTest.php` | Forced password change |
 | `AccountTest.php` | Name and email updates |
 | `CreateAdminCommandTest.php` | The `swag:create-admin` command |
+| `FirstAdminCommandTest.php` | The `swag:first-admin` command (Docker first start) |
+| `TrustedProxiesTest.php` | `TRUSTED_PROXIES` behind a reverse proxy |
+| `../Isolated/BackupCommandTest.php` | The `swag:backup` command |
 | `PageModelTest.php` | Markdown rendering and sanitising |
 | `PagePolicyTest.php` | Owner-only access |
 | `WebPagesTest.php` | Feed, page view, edit, delete |

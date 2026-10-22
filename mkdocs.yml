@@ -28,12 +28,17 @@ theme:
     - content.code.copy
     - content.action.edit
 
+# Design specs and plans for contributors live in the repo, not on the site.
+exclude_docs: |
+  superpowers/
+
 nav:
   - Home: index.md
   - Getting started: getting-started.md
   - Using Swag: user-guide.md
   - REST API: api.md
   - AI assistants: ai-assistants.md
+  - Deploying with Docker: deployment-docker.md
   - Deploying to cPanel: deployment-cpanel.md
   - Architecture: architecture.md
 
